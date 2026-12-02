@@ -101,6 +101,8 @@ Worker 可以使用默认配置直接部署使用。
 
 假设您已将此 Worker 部署到 `doh-proxy.workers.dev`，您可以通过以下方式使用：
 
+对于Chrome，打开设置=>隐私与安全=>安全，然后启用"使用安全DNS"，像下面这样！
+
 - 使用 Google 的 DoH 服务：
 
   ```
