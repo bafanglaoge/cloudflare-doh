@@ -84,19 +84,36 @@ describe('路径匹配', () => {
 		);
 	});
 
-	it('根路径返回首页而不是转发', async () => {
+	it('根路径返回 404，不暴露首页', async () => {
 		const { response, fetchSpy } = await forward('https://proxy.example.com/');
 
-		expect(response.status).toBe(200);
-		expect(response.headers.get('content-type')).toContain('text/html');
+		expect(response.status).toBe(404);
+		expect(response.headers.get('content-type')).toContain('text/plain');
+		// 不泄露任何服务信息，也不允许有人据此判断这是什么
+		expect(await response.clone().text()).toBe('Not Found');
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
-	it('未匹配的路径返回首页', async () => {
+	it('未匹配的路径返回 404', async () => {
 		const { response, fetchSpy } = await forward('https://proxy.example.com/unknown/path');
 
-		expect(response.status).toBe(200);
+		expect(response.status).toBe(404);
 		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+	it('/index.html 同样返回 404', async () => {
+		const { response, fetchSpy } = await forward('https://proxy.example.com/index.html');
+
+		expect(response.status).toBe(404);
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+	it('路径段只是前缀相似时不转发，直接 404', async () => {
+		// /googlexxx 曾因前缀匹配被转发到 dns.google/googlexxx，结果返回上游错误页
+		for (const path of ['/googlexxx', '/aliname', '/dnspodx/query-dns']) {
+			const { response, fetchSpy } = await forward('https://proxy.example.com' + path);
+
+			expect(response.status, path).toBe(404);
+			expect(fetchSpy, path).not.toHaveBeenCalled();
+		}
 	});
 });
 

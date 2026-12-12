@@ -10,26 +10,29 @@ async function get(path, host = 'doh.example.workers.dev') {
 	return response;
 }
 
-describe('首页', () => {
-	it('示例地址使用本次请求的域名，而不是占位域名', async () => {
-		const html = await (await get('/', 'my-doh.workers.dev')).text();
+describe('不暴露首页', () => {
+	it('根路径返回 404 纯文本，且不含任何服务描述', async () => {
+		const response = await get('/');
+		const body = await response.text();
 
-		expect(html).toContain('https://my-doh.workers.dev/google/query-dns');
-		expect(html).not.toContain('doh-proxy.example.com');
-		expect(html).not.toContain('your-worker-domain.com');
+		expect(response.status).toBe(404);
+		expect(response.headers.get('content-type')).toContain('text/plain');
+		expect(body).toBe('Not Found');
+		expect(body).not.toContain('DoH');
+		expect(body).not.toContain('DNS');
 	});
 
-	it('自定义域名同样生效', async () => {
-		const html = await (await get('/', 'dns.mydomain.com')).text();
+	it('未匹配路径同样返回 404，不回落首页', async () => {
+		const response = await get('/nope', 'my-doh.workers.dev');
 
-		expect(html).toContain('https://dns.mydomain.com/google-rfc/query-dns');
+		expect(response.status).toBe(404);
+		expect(await response.text()).toBe('Not Found');
 	});
 
-	it('未匹配路径返回的首页同样使用真实域名', async () => {
-		const html = await (await get('/nope', 'my-doh.workers.dev')).text();
-
-		expect(html).toContain('https://my-doh.workers.dev');
-		expect(html).not.toContain('doh-proxy.example.com');
-		expect(html).not.toContain('your-worker-domain.com');
+	it('任意域名下都不返回 HTML', async () => {
+		for (const host of ['my-doh.workers.dev', 'dns.mydomain.com']) {
+			const response = await get('/', host);
+			expect(response.headers.get('content-type')).not.toContain('text/html');
+		}
 	});
 });

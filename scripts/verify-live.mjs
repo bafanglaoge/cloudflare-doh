@@ -89,13 +89,22 @@ await check(
 );
 
 await check(
-	'未知路径返回首页',
-	'/not-a-mapping',
+	'根路径返回 404，不暴露首页',
+	'/',
 	async (res) => {
 		const text = await res.text();
-		if (!/text\/html/.test(res.headers.get('content-type') || '')) throw new Error('不是 HTML');
-		if (!text.includes(HOST)) throw new Error('首页未替换为真实域名');
-		return 'HTML 首页, 域名已替换';
+		if (res.status !== 404) throw new Error('根路径应返回 404，实际 ' + res.status);
+		if (/text\/html/.test(res.headers.get('content-type') || '')) throw new Error('根路径不应返回 HTML');
+		return '404, ' + text.length + ' 字节';
+	}
+);
+
+await check(
+	'未知路径返回 404',
+	'/not-a-mapping',
+	async (res) => {
+		if (res.status !== 404) throw new Error('未知路径应返回 404，实际 ' + res.status);
+		return '404';
 	}
 );
 
