@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 本地 DoH 服务 —— 直接复用 _worker.js，无需部署即可使用。
+ * 本地转发服务 —— 直接复用 _worker.js，无需部署即可使用。
  *
  * 用法:
  *   node scripts/serve-local.mjs
@@ -70,12 +70,12 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
 	console.log('');
-	console.log('\u2713 本地 DoH 服务已启动: http://' + HOST + ':' + PORT);
+	console.log('\u2713 本地转发服务已启动: http://' + HOST + ':' + PORT);
 	console.log('');
 	console.log('  首页:              http://' + HOST + ':' + PORT + '/');
 	console.log('  Google JSON API:   http://' + HOST + ':' + PORT + '/google/query-dns?name=example.com&type=A');
 	console.log('  Google RFC 8484:   http://' + HOST + ':' + PORT + '/google-rfc/query-dns');
-	console.log('  Cloudflare DoH:    http://' + HOST + ':' + PORT + '/cloudflare/query-dns');
+	console.log('  Cloudflare 上游:    http://' + HOST + ':' + PORT + '/cloudflare/query-dns');
 	console.log('');
 	if (!process.env.HTTPS_PROXY && !process.env.HTTP_PROXY) {
 		console.log('  \u2139 未设置代理。若访问 dns.google 超时，请加:');

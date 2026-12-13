@@ -1,29 +1,29 @@
-# Cloudflare DoH 转发代理
+# Edge Relay 转发代理
 
 ![使用演示](https://i.imgur.com/hu6F10P.gif)
 
-这是一个基于 Cloudflare Workers 的 DNS over HTTPS (DoH) 转发代理服务。本服务可以根据路径将请求转发到不同的 DoH 提供商，同时保留查询参数。
+这是一个基于 Cloudflare Workers 的多上游 HTTPS 转发服务。本服务可以根据路径将请求转发到不同的上游提供商，同时保留查询参数。
 
 ## 功能特点
 
-- 基于路径的请求转发：根据请求路径将请求转发到对应的 DoH 服务提供商
+- 基于路径的请求转发：根据请求路径将请求转发到对应的上游服务提供商
 - 自定义路径映射：可以通过 Cloudflare Worker 的环境变量配置路径映射
 - 保留查询参数：转发时会保留原始请求中的查询参数
 - 轻量级实现：简单高效的实现方式，易于部署和维护
 
 ## 工作原理
 
-该 Worker 根据请求的路径前缀确定转发目标，然后将请求转发到相应的 DoH 服务提供商。例如，当访问 `doh.example.com/google/query-dns?name=example.com` 时，该请求会被转发到 `dns.google/resolve?name=example.com`。
+该 Worker 根据请求的路径前缀确定转发目标，然后将请求转发到相应的上游服务提供商。例如，当访问 `relay.example.com/google/query-dns?name=example.com` 时，该请求会被转发到 `dns.google/resolve?name=example.com`。
 
 ### 默认路径映射
 
 Worker 内置了以下默认映射规则：
 
 - `/google/query-dns` → `dns.google/resolve`（Google JSON API，适用于 `name/type` 查询参数）
-- `/google-rfc/query-dns` → `dns.google/dns-query`（Google RFC 8484 DoH，适用于标准 DoH 客户端）
-- `/cloudflare/query-dns` → `one.one.one.one/dns-query`（Cloudflare 的 DoH 服务）
-- `/ali/query-dns` → `dns.alidns.com/resolve`（阿里 DoH JSON API）
-- `/ali-rfc/query-dns` → `dns.alidns.com/dns-query`（阿里 RFC 8484 DoH，二进制报文）
+- `/google-rfc/query-dns` → `dns.google/dns-query`（Google RFC 8484，适用于标准客户端）
+- `/cloudflare/query-dns` → `one.one.one.one/dns-query`（Cloudflare 的上游服务）
+- `/ali/query-dns` → `dns.alidns.com/resolve`（阿里 JSON API，国内直连可达）
+- `/ali-rfc/query-dns` → `dns.alidns.com/dns-query`（阿里 RFC 8484，二进制报文）
 - `/dnspod/query-dns` → `doh.pub/dns-query`（腾讯 DNSPod，同一路径同时接受 JSON 与 RFC 8484）
 
 客户端始终连接 Worker，路径决定 Worker 使用哪个上游。公共默认路由会移除站点 Cookie、Authorization 和 Cloudflare Access 凭据。自定义路由可向受信任的上游传递认证头。
@@ -49,7 +49,7 @@ Worker 可以使用默认配置直接部署使用。
 }
 ```
 
-例如，若要添加对 Quad9 DoH 服务的支持，配置可能如下：
+例如，若要添加对 Quad9 上游服务的支持，配置可能如下：
 
 ```json
 {
@@ -123,7 +123,7 @@ node scripts/deploy.mjs
 
 | 变量 | 说明 |
 | --- | --- |
-| `WORKER_NAME` | Worker 名称，默认 `cloudflare-doh` |
+| `WORKER_NAME` | Worker 名称，默认 `edge-relay` |
 | `WORKERS_SUBDOMAIN` | 自动创建子域时使用的名字，默认 `<worker-name>-<account 前 6 位>` |
 | `WAIT_FOR_TOKEN=1` | token 有 `not_before` 限制时，自动等到生效时刻再部署 |
 | `DOMAIN_MAPPINGS` | JSON 对象，作为同名 Worker binding 发布，整体替换默认映射。省略时保留控制台已有变量 |
@@ -163,42 +163,42 @@ Worker 测试通过 `@cloudflare/vitest-plugin` 在 workerd 中运行。脚本�
 - 保留 `accept` 等客户端头
 - `POST` 的二进制 DNS 报文完整转发，`GET`/`HEAD` 不携带 body
 - 最长前缀匹配（`/google-rfc` 不会被 `/google` 截获）
-- 首页示例地址使用本次请求的真实域名，不留占位域名
+- 根路径与未匹配路径统一返回 404，不暴露任何页面内容
 - 上游不可达时返回 `502` 而不是不透明的 `500`
 
 ## 使用示例
 
-假设您已将此 Worker 部署到 `doh-proxy.workers.dev`，您可以通过以下方式使用：
+假设您已将此 Worker 部署到 `relay-proxy.workers.dev`，您可以通过以下方式使用：
 
-- 使用 Google 的 DoH 服务：
-
-  ```
-  https://doh-proxy.workers.dev/google/query-dns?name=example.com
-  ```
-
-- 使用 Google 的 RFC 8484 DoH 服务：
+- 使用 Google 的上游：
 
   ```
-  https://doh-proxy.workers.dev/google-rfc/query-dns?dns=BASE64URL_DNS_MESSAGE
+  https://relay-proxy.workers.dev/google/query-dns?name=example.com
   ```
 
-- 使用 Cloudflare 的 DoH 服务：
+- 使用 Google 的二进制查询端点：
+
   ```
-  https://doh-proxy.workers.dev/cloudflare/query-dns?name=example.com
+  https://relay-proxy.workers.dev/google-rfc/query-dns?dns=BASE64URL_DNS_MESSAGE
+  ```
+
+- 使用 Cloudflare 的上游：
+  ```
+  https://relay-proxy.workers.dev/cloudflare/query-dns?name=example.com
   ```
 
 其中：
 
 - `curl`、浏览器直接访问、调试脚本这类使用 `name/type` 查询参数的客户端，应使用 `/google/query-dns`
-- 浏览器 DoH、自定义操作系统 DoH 等 RFC 8484 标准客户端，应使用 `/google-rfc/query-dns`
+- 浏览器内置解析、自定义操作系统解析等标准二进制客户端，应使用 `/google-rfc/query-dns`
 
 ## 注意事项
 
 - 该服务仅转发请求，不会修改或存储您的 DNS 查询内容
-- 请确保遵守各 DoH 服务提供商的使用政策
+- 请确保遵守各上游服务提供商的使用政策
 - 此服务适合个人或小规模使用，对于大规模部署，请考虑各提供商的使用限制
-- Cloudflare 免费版用户每日的免费请求数量为 **10w** 次, 仅够个人使用, 注意避免暴漏 DoH 连接
-<!-- 似乎代理已无法关闭 - 关闭 Cloudflare 代理可以大幅降低延迟, DoH 服务通常不需要代理 -->
+- Cloudflare 免费版用户每日的免费请求数量为 **10w** 次, 仅够个人使用, 注意避免暴露转发地址
+<!-- 小黄云一般无需开启 - 关闭 Cloudflare 代理可以大幅降低延迟 -->
 
 ## 许可协议
 

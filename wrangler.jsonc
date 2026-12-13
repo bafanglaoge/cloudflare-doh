@@ -4,7 +4,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "cloudflare-doh",
+	"name": "edge-relay",
 	"main": "_worker.js",
 	"compatibility_date": "2025-03-11",
 	"observability": {

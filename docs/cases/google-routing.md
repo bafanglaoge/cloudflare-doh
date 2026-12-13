@@ -1,8 +1,8 @@
-# Google DoH 路由验收用例
+# Google 路由验收用例
 
 ## 目标
 
-确认 Google JSON API 与 RFC 8484 DoH 请求被路由到正确端点。
+确认 Google JSON API 与 RFC 8484 转发请求被路由到正确端点。
 
 ## 用例
 

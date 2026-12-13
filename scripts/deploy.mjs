@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Cloudflare DoH 部署脚本
+ * HTTPS 转发部署脚本
  *
  * 用法:
  *   CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account_id> node scripts/deploy.mjs
  *
  * 可选环境变量:
- *   WORKER_NAME   Worker 名称 (默认 cloudflare-doh)
+ *   WORKER_NAME   Worker 名称 (默认 edge-relay)
  *   WAIT_FOR_TOKEN=1  若 token 尚未到生效时间，则等到生效时刻再自动部署
  *   DOMAIN_MAPPINGS  自定义路径映射 JSON 字符串
  *
- * 脚本会先校验 token 状态与权限，再执行部署，最后打印可用的 DoH 地址。
+ * 脚本会先校验 token 状态与权限，再执行部署，最后打印可用的 转发地址。
  */
 
 import { spawnSync } from 'node:child_process';
@@ -20,7 +20,7 @@ import { dirname, resolve } from 'node:path';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-const workerName = process.env.WORKER_NAME || 'cloudflare-doh';
+const workerName = process.env.WORKER_NAME || 'edge-relay';
 
 function die(message, hint) {
 	console.error('\n✗ ' + message);
@@ -147,11 +147,10 @@ const urlMatch = output.match(/https:\/\/[a-z0-9-]+\.([a-z0-9-]+)\.workers\.dev/
 if (urlMatch) {
 	const base = urlMatch[0];
 	console.log('\n✓ 部署成功\n');
-	console.log('  首页:              ' + base + '/');
 	console.log('  Google JSON API:   ' + base + '/google/query-dns?name=example.com&type=A');
 	console.log('  Google RFC 8484:   ' + base + '/google-rfc/query-dns');
-	console.log('  Cloudflare DoH:    ' + base + '/cloudflare/query-dns?name=example.com&type=A');
-	console.log('\n  浏览器/系统 DoH 设置请填: ' + base + '/google-rfc/query-dns 或 ' + base + '/cloudflare/query-dns');
+	console.log('  Cloudflare 上游:    ' + base + '/cloudflare/query-dns?name=example.com&type=A');
+	console.log('\n  浏览器/系统内置解析设置请填: ' + base + '/google-rfc/query-dns 或 ' + base + '/cloudflare/query-dns');
 } else {
 	console.log('\n✓ 部署成功（未能在输出中解析 workers.dev 地址，请在 Cloudflare 控制台查看）');
 }

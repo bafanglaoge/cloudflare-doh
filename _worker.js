@@ -1,6 +1,6 @@
 /**
  * Cloudflare Worker that forwards requests based on path instead of subdomain
- * Example: doh.example.com/google/query-dns?name=example.com → dns.google/resolve?name=example.com
+ * Example: relay.example.com/google/query-dns?name=example.com → dns.google/resolve?name=example.com
  * Supports configuration via Cloudflare Worker variables
  */
 
@@ -25,7 +25,7 @@ const DEFAULT_PATH_MAPPINGS = {
 		},
 	},
 	// 国内直连可达的上游。只提供显式路径，不按客户端位置自动分流，
-	// 由调用方自己选择走哪条路径（见 docs/architectures/google-doh-routing.md）。
+	// 由调用方自己选择走哪条路径（见 docs/architectures/google-routing.md）。
 	'/ali': {
 		targetDomain: 'dns.alidns.com',
 		pathMapping: {
@@ -105,7 +105,7 @@ async function handleRequest(request, env) {
 		const remainingPath = path.substring(pathPrefix.length);
 
 		// Longest, exact-segment source match wins. A bare prefix check would let
-		// "/googlexxx" hit the DoH endpoint with a broken path and surface the
+		// "/googlexxx" hit the relay endpoint with a broken path and surface the
 		// provider's error page, which is both wrong and noisy.
 		let targetPath = null;
 		let bestSource = null;
@@ -128,7 +128,7 @@ async function handleRequest(request, env) {
 		const newUrl = `https://${targetDomain}${targetPath}${queryString}`;
 
 		// Copy the original headers, but drop `host`: forwarding the proxy own host
-		// would make the upstream DoH provider see a host it does not serve.
+		// would make the upstream upstream provider see a host it does not serve.
 		const headers = new Headers(request.headers);
 		headers.delete('host');
 
@@ -147,8 +147,8 @@ async function handleRequest(request, env) {
 		try {
 			return await fetch(newRequest);
 		} catch (error) {
-			console.error(`Upstream DoH request to ${targetDomain} failed:`, error);
-			return new Response(`Upstream DoH request to ${targetDomain} failed`, {
+			console.error(`Upstream relay request to ${targetDomain} failed:`, error);
+			return new Response(`Upstream relay request to ${targetDomain} failed`, {
 				status: 502,
 				headers: { 'Content-Type': 'text/plain; charset=utf-8' },
 			});

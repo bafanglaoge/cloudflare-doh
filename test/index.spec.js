@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import worker from '../_worker.js';
 
-describe('Cloudflare DoH worker', () => {
+describe('HTTPS relay worker', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 	});

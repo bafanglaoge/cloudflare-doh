@@ -1,11 +1,11 @@
-# Google DoH 路由说明
+# Google 路由说明
 
 ## 背景
 
 Google 提供两个不同语义的接口：
 
 - `/resolve`：Google JSON API，接收 `name`、`type` 等查询参数
-- `/dns-query`：RFC 8484 标准 DoH 端点，接收 `dns` 参数或二进制 DNS 消息
+- `/dns-query`：RFC 8484 标准 二进制端点，接收 `dns` 参数或二进制 DNS 消息
 
 此前仓库将 `/google/query-dns` 直接映射到 `/dns-query`，但 README 与首页示例使用的是 `name/type` 查询参数，两者语义不一致。
 

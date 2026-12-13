@@ -3,7 +3,7 @@
  * 用真实上游验证 Worker 的转发逻辑（不需要部署）。
  *
  * 直接 import ./_worker.js，用真实 Request 调用它的 fetch，
- * 断言三种默认映射（Google JSON / Google RFC 8484 / Cloudflare DoH）都返回有效应答。
+ * 断言三种默认映射（Google JSON / Google RFC 8484 / Cloudflare 上游）都返回有效应答。
  *
  * 用法:
  *   node scripts/verify-live.mjs
@@ -14,7 +14,7 @@
 
 import worker from '../_worker.js';
 
-const HOST = 'doh-proxy.example.com';
+const HOST = 'relay.example.com';
 const results = [];
 
 function record(name, ok, detail) {
@@ -77,7 +77,7 @@ await check(
 );
 
 await check(
-	'Cloudflare DoH (/cloudflare)',
+	'Cloudflare 上游 (/cloudflare)',
 	'/cloudflare/query-dns?dns=' + dnsQueryBase64Url('example.com'),
 	async (res) => {
 		const buf = Buffer.from(await res.arrayBuffer());
