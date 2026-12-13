@@ -24,7 +24,7 @@ const DEFAULT_PATH_MAPPINGS = {
 			'/query-dns': '/dns-query',
 		},
 	},
-	// 为阿里与 DNSPod 提供显式路径，客户端自行选择上游，
+	// 国内直连可达的上游。只提供显式路径，不按客户端位置自动分流，
 	// 由调用方自己选择走哪条路径（见 docs/architectures/google-doh-routing.md）。
 	'/ali': {
 		targetDomain: 'dns.alidns.com',
@@ -486,9 +486,12 @@ function getPathMappings(env) {
 	return DEFAULT_PATH_MAPPINGS;
 }
 
-function serveHomepage(origin) {
-	const escapedOrigin = origin.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-	const html = HOMEPAGE_HTML.replace(/https:\/\/(?:doh-proxy\.example\.com|your-worker-domain\.com)/g, () => escapedOrigin);
+function serveHomepage(host) {
+	// 直接返回内联的HTML内容，不再需要尝试从外部加载。
+	// 示例地址里的占位域名换成本次请求的实际域名，否则部署后首页展示的是别人的地址。
+	const html = host
+		? HOMEPAGE_HTML.replaceAll('doh-proxy.example.com', host).replaceAll('your-worker-domain.com', host)
+		: HOMEPAGE_HTML;
 	return new Response(html, {
 		status: 200,
 		headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -498,10 +501,11 @@ function serveHomepage(origin) {
 async function handleRequest(request, env) {
 	const url = new URL(request.url);
 	const path = url.pathname;
+	const queryString = url.search; // Preserves the query string with the '?'
 
 	// If the path is explicitly '/index.html' or '/', serve the homepage
 	if (path === '/index.html' || path === '/') {
-		return serveHomepage(url.origin);
+		return serveHomepage(url.host);
 	}
 
 	// Get the path mappings from env or defaults
@@ -510,7 +514,7 @@ async function handleRequest(request, env) {
 	// Use the longest matching prefix to avoid "/google" capturing "/google-rfc".
 	const pathPrefix = Object.keys(pathMappings)
 		.sort((left, right) => right.length - left.length)
-		.find((prefix) => path === prefix || path.startsWith(prefix.endsWith('/') ? prefix : prefix + '/'));
+		.find((prefix) => path.startsWith(prefix));
 
 	if (pathPrefix) {
 		const mapping = pathMappings[pathPrefix];
@@ -528,21 +532,13 @@ async function handleRequest(request, env) {
 			}
 		}
 
-		// Assign the path separately so it stays within the configured upstream.
-		const newUrl = new URL(`https://${targetDomain}`);
-		newUrl.pathname = targetPath;
-		newUrl.search = url.search;
+		// Construct the new URL with the preserved query string
+		const newUrl = `https://${targetDomain}${targetPath}${queryString}`;
 
-		// Let the outbound transport select Host for the target URL.
+		// Copy the original headers, but drop `host`: forwarding the proxy own host
+		// would make the upstream DoH provider see a host it does not serve.
 		const headers = new Headers(request.headers);
 		headers.delete('host');
-		headers.delete('proxy-authorization');
-		if (pathMappings === DEFAULT_PATH_MAPPINGS) {
-			// Public resolvers do not use credentials for the proxy's own site.
-			for (const name of ['authorization', 'cookie', 'cf-access-jwt-assertion', 'cf-access-client-id', 'cf-access-client-secret']) {
-				headers.delete(name);
-			}
-		}
 
 		// GET/HEAD must not carry a body; other methods forward the original stream.
 		const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
@@ -551,8 +547,6 @@ async function handleRequest(request, env) {
 			method: request.method,
 			headers,
 			body: hasBody ? request.body : undefined,
-			duplex: 'half',
-			signal: request.signal,
 			redirect: 'follow',
 		});
 
@@ -570,7 +564,7 @@ async function handleRequest(request, env) {
 	}
 
 	// If no mapping is found, serve the homepage instead of 404
-	return serveHomepage(url.origin);
+	return serveHomepage(url.host);
 }
 
 // Export the worker
